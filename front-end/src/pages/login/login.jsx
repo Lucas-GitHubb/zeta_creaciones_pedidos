@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import wallpaper from "../../assets/login_fondo.mp4";
 import "./Login.css";
+import AppRequest from "../../helpers/AppRequest";
 
 const Login = () => {
   const [user, setUser] = useState("");
@@ -9,12 +10,26 @@ const Login = () => {
   const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (user === "admin" && pass === "admin") {
+    setError("");
+    
+    try {
+      const response = await AppRequest.post('/auth/login', {
+        usuario: user,
+        password: pass
+      });
+      
+      // Guardar el token y datos del usuario en localStorage
+      localStorage.setItem("token", response.token);
+      localStorage.setItem("usuario", JSON.stringify(response.usuario));
+      
+      // Configurar el token para futuras peticiones
+      AppRequest.setAuthToken(response.token);
+      
       navigate("/home");
-    } else {
-      setError("Usuario o contraseña incorrectos");
+    } catch (err) {
+      setError(err.response?.data?.error || "Error al iniciar sesión");
     }
   };
 

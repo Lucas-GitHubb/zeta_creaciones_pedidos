@@ -1,9 +1,9 @@
-dotenv.config(); //cargar la variable del env
+
 
 import mysql from "mysql2";
 import dotenv from "dotenv";
 
-dotenv.config();
+dotenv.config(); //cargar la variable del env
 
 const db = mysql.createConnection({
   host: process.env.DB_HOST,    // localhost

@@ -45,7 +45,7 @@ const MostrarForm = () => {
   }, []);
 
   // Componente interno para manejar el selector de estado
-  const EstadoSelector = ({ record }) => {
+  const EstadoSelector = React.memo(({ record }) => {
     const [seleccion, setSeleccion] = useState(record.estado?.toLowerCase() || 'pendiente');
     const [visibleConfirm, setVisibleConfirm] = useState(false);
 
@@ -58,12 +58,14 @@ const MostrarForm = () => {
       try {
         // Actualizamos localmente
         const updatedPedidos = pedidos.map(p =>
-          p.id === record.id ? { ...p, estado: seleccion } : p
+          p.id_pedido === record.id_pedido ? { ...p, estado: seleccion } : p
         );
         setPedidos(updatedPedidos);
 
         // Actualizamos en la base de datos
-        await AppRequest.updateEstadoPedido(record.id, seleccion);
+        await AppRequest.put(`/pedidos/${record.id_pedido}`, {
+          estado: seleccion
+        });
         message.success('Estado actualizado correctamente');
       } catch (err) {
         console.error(err);
@@ -84,7 +86,7 @@ const MostrarForm = () => {
 
         <Popconfirm
           title="¿Desea guardar los cambios?"
-          visible={visibleConfirm}
+          open={visibleConfirm}
           onConfirm={handleConfirm}
           onCancel={handleCancel}
           okText="Sí"
@@ -96,58 +98,142 @@ const MostrarForm = () => {
             style={{ width: 120 }}
             onChange={handleChange}
           >
-            <Option value="pendiente">Pendiente</Option>
-            <Option value="iniciado">Iniciado</Option>
-            <Option value="finalizado">Finalizado</Option>
-            <Option value="entregado">Entregado</Option>
+            {[
+              { value: 'pendiente', label: 'Pendiente' },
+              { value: 'iniciado', label: 'Iniciado' },
+              { value: 'finalizado', label: 'Finalizado' },
+              { value: 'entregado', label: 'Entregado' }
+            ].map(option => (
+              <Option key={option.value} value={option.value}>
+                {option.label}
+              </Option>
+            ))}
           </Select>
         </Popconfirm>
       </div>
     );
-  };
+  });
 
   const columns = [
-    { title: 'ID', dataIndex: 'id', key: 'id' },
-    { title: 'Cliente', dataIndex: 'cliente', key: 'cliente' },
-    { title: 'DNI', dataIndex: 'dni', key: 'dni' },
-    { title: 'Pedidos', dataIndex: 'producto', key: 'producto'},
-    { title: 'Cantidad', dataIndex: 'cantidad', key: 'cantidad' },
-    { title: 'Precio', dataIndex: 'precio', key: 'precio', render: (val) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(val)},
-    { title: 'Fecha Estimada', dataIndex: 'fecha_estimada', key: 'fecha', render: (fecha) => moment(fecha, 'YYYY-MM-DD').format('DD-MM-YYYY'),width: 400 },
-    { title: 'Dirección', dataIndex: 'direccion',key: 'direccion'},
-    { title: 'Telefono', dataIndex: 'telefono', key: 'telefono'},
+    { title: 'ID', dataIndex: 'id_pedido', key: 'id_pedido' },
+    { 
+      title: 'Cliente', 
+      dataIndex: ['cliente', 'nombre'], 
+      key: 'cliente_nombre'
+    },
+    { 
+      title: 'DNI', 
+      dataIndex: ['cliente', 'dni'], 
+      key: 'cliente_dni' 
+    },
+    { 
+      title: 'Productos', 
+      dataIndex: 'detalles', 
+      key: 'productos',
+      width: 150,
+      render: (detalles) => (
+        <div className="detalles-container productos-cell">
+          {detalles?.map((detalle, index) => (
+            <div key={detalle.id_detalle || index}>
+              {detalle.producto_nombre}
+            </div>
+          ))}
+        </div>
+      )
+    },
+    { 
+      title: 'Cantidad', 
+      dataIndex: 'detalles', 
+      key: 'cantidad',
+      width: 100,
+      render: (detalles) => (
+        <div className="detalles-container cantidades-cell">
+          {detalles?.map((detalle, index) => (
+            <div key={detalle.id_detalle || index}>
+              {detalle.cantidad}
+            </div>
+          ))}
+        </div>
+      )
+    },
+    { 
+      title: 'Precio', 
+      dataIndex: 'detalles', 
+      key: 'precio', 
+      render: (detalles) => (
+        <div>
+          {detalles?.map((detalle, index) => (
+            <div key={detalle.id_detalle || index}>
+              {new Intl.NumberFormat('es-AR', { 
+                style: 'currency', 
+                currency: 'ARS' 
+              }).format(detalle.precio_unitario)}
+            </div>
+          ))}
+        </div>
+      )
+    },
+    { 
+      title: 'Fecha Estimada', 
+      dataIndex: 'fecha_estimada', 
+      key: 'fecha', 
+      render: (fecha, record) => (
+        <span key={`fecha-${record.id_pedido || 'temp'}`}>
+          {fecha ? moment(fecha).format('DD-MM-YYYY') : '-'}
+        </span>
+      ),
+      width: 200
+    },
+    { 
+      title: 'Dirección', 
+      dataIndex: ['cliente', 'direccion'], 
+      key: 'direccion' 
+    },
+    { 
+      title: 'Teléfono', 
+      dataIndex: ['cliente', 'telefono'], 
+      key: 'telefono' 
+    },
     {
       title: 'Estado',
       dataIndex: 'estado',
       key: 'estado',
-      render: (_, record) => <EstadoSelector record={record} />
+      render: (_, record) => (
+        <EstadoSelector 
+          key={`estado-${record.id_pedido}`} 
+          record={record} 
+        />
+      )
     },
     {
       title: 'Plazo (días)',
       key: 'plazo',
       render: (_, record) => {
         const hoy = moment();
-        const fechaEstimada = moment(record.fecha_estimada, 'YYYY-MM-DD');
+        const fechaEstimada = moment(record.fecha_estimada);
         let diff = fechaEstimada.diff(hoy, 'days') + 1;
         if (diff < 0) diff = 0;
         let color = 'green'
         if (diff <= 10 && diff > 5) color = 'gold';
         if (diff <= 5) color = 'red';
-          return (
-                  <Tag color={color}>
-                 {diff === 1 ? `${diff} día` : `${diff} días`}
-                 </Tag>
-    );
+        return (
+          <Tag color={color} key={`plazo-${record.id_pedido}`}>
+            {diff === 1 ? `${diff} día` : `${diff} días`}
+          </Tag>
+        );
       },
     },
     {
       title: 'Prioridad',
       dataIndex: 'prioridad',
       key: 'prioridad',
-      render: (prioridad) => {
+      render: (prioridad, record) => {
         const prioridadKey = prioridad?.toLowerCase() || '-';
         return (
-          <Tag color={prioridadColors[prioridadKey]}>
+          <Tag 
+            color={prioridadColors[prioridadKey]} 
+            key={`prioridad-${record.id}`}
+          >
             {prioridadKey !== '-' ? prioridadKey.toUpperCase() : '-'}
           </Tag>
         );
@@ -157,8 +243,9 @@ const MostrarForm = () => {
       title: 'Acciones',
       key: 'acciones',
       render: (_, record) => (
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8 }} key={`acciones-${record.id}`}>
           <EditButton
+            key={`edit-${record.id}`}
             record={record}
             onUpdated={(id, nuevoRegistro) => {
               const updated = pedidos.map(p =>
@@ -168,6 +255,7 @@ const MostrarForm = () => {
             }}
           />
           <DeleteButton
+            key={`delete-${record.id}`}
             recordId={record.id}
             onDeleted={(id) => {
               setPedidos(pedidos.filter(p => p.id !== id));
@@ -178,14 +266,31 @@ const MostrarForm = () => {
     }
   ];
 
+  const processedData = React.useMemo(() => 
+    pedidos?.map(pedido => ({
+      ...pedido,
+      key: pedido?.id_pedido?.toString() || `temp-${Math.random()}`
+    })) || [],
+    [pedidos]
+  );
+
   return (
     <div className="mostrar-form-container">
       <h2>Pedidos en curso</h2>
-      <Table  className="mostrar-form-table"
-      columns={columns} 
-      dataSource={pedidos} 
-      rowKey="id" 
-      loading={loading} />
+      <Table
+        className="mostrar-form-table"
+        columns={columns}
+        dataSource={processedData}
+        rowKey={(record) => record?.id_pedido?.toString() || record.key}
+        pagination={{
+          defaultPageSize: 10,
+          showSizeChanger: true,
+          showQuickJumper: true,
+          responsive: true
+        }}
+        scroll={{ x: 'max-content' }}
+        loading={loading}
+      />
     </div>
   );
 };

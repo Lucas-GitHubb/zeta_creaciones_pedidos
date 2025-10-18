@@ -1,186 +1,161 @@
-// routes/pedidos.js
-import express from "express";
-import db from "../db/db.js"; // conexión a la base de datos
+import express from 'express';
+import db from '../db/db.js';
+import { 
+  getPedidos, 
+  getPedido, 
+  createPedido, 
+  updatePedido, 
+  deletePedido 
+} from '../controllers/pedidoController.js';
 
 const router = express.Router();
 
-// GET todos los pedidos con datos del cliente
-router.get("/", (req, res) => {
+// Obtener todos los pedidos
+router.get('/', getPedidos);
+
+// Obtener un pedido específico
+router.get('/:id', getPedido);
+
+// Crear nuevo pedido
+router.post('/', createPedido);
+
+// Actualizar pedido existente
+router.put('/:id', updatePedido);
+
+// Eliminar pedido
+router.delete('/:id', deletePedido);
+
+// Obtener pedidos por cliente
+router.get('/cliente/:id_cliente', (req, res) => {
   const sql = `
     SELECT 
-      p.id_pedido AS id,
-      p.producto,
-      p.cantidad,
-      p.precio,
+      p.id_pedido,
       p.fecha_estimada,
       p.estado,
       p.prioridad,
-      c.id_cliente AS cliente_id,
-      c.nombre AS cliente,
-      c.direccion,
-      c.telefono,
-      c.dni
+      p.fecha_creacion,
+      c.nombre as cliente_nombre,
+      c.direccion as cliente_direccion,
+      c.telefono as cliente_telefono,
+      c.dni as cliente_dni,
+      dp.id_detalle,
+      dp.cantidad,
+      dp.precio_unitario,
+      dp.subtotal,
+      pr.nombre as producto_nombre
     FROM pedido p
     INNER JOIN cliente c ON p.id_cliente = c.id_cliente
-    ORDER BY p.id_pedido DESC
+    LEFT JOIN detalle_pedido dp ON p.id_pedido = dp.id_pedido
+    LEFT JOIN productos pr ON dp.id_producto = pr.id_producto
+    WHERE p.id_cliente = ?
+    ORDER BY p.fecha_creacion DESC
   `;
 
-  db.query(sql, (err, results) => {
+  db.query(sql, [req.params.id_cliente], (err, results) => {
     if (err) {
-      console.error("Error al traer los pedidos:", err);
-      return res.status(500).json({ error: "Error al traer los pedidos" });
+      console.error('Error al obtener pedidos del cliente:', err);
+      return res.status(500).json({ error: 'Error al obtener pedidos del cliente' });
     }
-    res.json(results);
-  });
-});
 
-
-
-// routes/pedidos.js
-router.put('/:id', (req, res) => {
-  const pedidoFields = ['producto', 'cantidad', 'precio', 'fecha_estimada', 'estado', 'prioridad'];
-  const clienteFields = ['nombre', 'dni', 'telefono', 'direccion'];
-
-  const pedidoUpdates = [];
-  const pedidoValues = [];
-  const clienteUpdates = [];
-  const clienteValues = [];
-
-  for (let key in req.body) {
-    if (req.body[key] !== undefined) {
-      if (pedidoFields.includes(key)) {
-        pedidoUpdates.push(`${key} = ?`);
-        pedidoValues.push(req.body[key]);
-      } else if (clienteFields.includes(key)) {
-        clienteUpdates.push(`${key} = ?`);
-        clienteValues.push(req.body[key]);
+    // Organizamos los resultados para agrupar los detalles por pedido
+    const pedidosMap = new Map();
+    results.forEach(row => {
+      if (!pedidosMap.has(row.id_pedido)) {
+        pedidosMap.set(row.id_pedido, {
+          id_pedido: row.id_pedido,
+          fecha_estimada: row.fecha_estimada,
+          estado: row.estado,
+          prioridad: row.prioridad,
+          fecha_creacion: row.fecha_creacion,
+          cliente: {
+            nombre: row.cliente_nombre,
+            direccion: row.cliente_direccion,
+            telefono: row.cliente_telefono,
+            dni: row.cliente_dni
+          },
+          detalles: []
+        });
       }
-    }
-  }
+      
+      if (row.id_detalle) {
+        pedidosMap.get(row.id_pedido).detalles.push({
+          id_detalle: row.id_detalle,
+          producto_nombre: row.producto_nombre,
+          cantidad: row.cantidad,
+          precio_unitario: row.precio_unitario,
+          subtotal: row.subtotal
+        });
+      }
+    });
 
-  if (pedidoUpdates.length === 0 && clienteUpdates.length === 0) {
-    return res.status(400).json({ error: 'No hay campos para actualizar' });
-  }
-
-  // 1️⃣ Actualizar pedido
-  const sqlPedido = pedidoUpdates.length > 0 
-    ? `UPDATE pedido SET ${pedidoUpdates.join(', ')} WHERE id_pedido = ?`
-    : null;
-
-  const sqlCliente = clienteUpdates.length > 0 
-    ? `UPDATE cliente c
-       INNER JOIN pedido p ON c.id_cliente = p.id_cliente
-       SET ${clienteUpdates.join(', ')}
-       WHERE p.id_pedido = ?`
-    : null;
-
-  // Ejecutamos las queries
-  if (sqlPedido) pedidoValues.push(req.params.id);
-  if (sqlCliente) clienteValues.push(req.params.id);
-
-  const executeQueries = async () => {
-    try {
-      if (sqlPedido) await new Promise((resolve, reject) => {
-        db.query(sqlPedido, pedidoValues, (err) => err ? reject(err) : resolve());
-      });
-
-      if (sqlCliente) await new Promise((resolve, reject) => {
-        db.query(sqlCliente, clienteValues, (err) => err ? reject(err) : resolve());
-      });
-
-      res.json({ message: 'Pedido y cliente actualizados correctamente' });
-    } catch (err) {
-      console.error('Database Error:', err.message);
-      res.status(500).json({ error: 'Error al actualizar pedido/cliente', details: err.message });
-    }
-  };
-
-  executeQueries();
-});
-
-// POST crear pedido asociado a cliente
-router.post("/", (req, res) => {
-  const { nombre, direccion, telefono, dni, producto, cantidad, precio, fecha_estimada, estado, prioridad } = req.body;
-
-  if (!dni || !producto || !cantidad || !precio || !fecha_estimada) {
-    return res.status(400).json({ error: "Faltan campos obligatorios" });
-  }
-
-  // 1. Verificar si el cliente ya existe por dni
-  const sqlCliente = "SELECT id_cliente FROM cliente WHERE dni = ?";
-  db.query(sqlCliente, [dni], (err, results) => {
-    if (err) {
-      console.error("Error SQL buscar cliente:", err);
-      return res.status(500).json({ error: "Error al buscar cliente", details: err });
-    }
-
-    let idCliente;
-
-    if (results.length > 0) {
-      // Cliente ya existe
-      idCliente = results[0].id_cliente;
-      insertarPedido();
-    } else {
-      // Cliente no existe → insertarlo
-      const sqlInsertCliente = `
-        INSERT INTO cliente (nombre, direccion, telefono, dni)
-        VALUES (?, ?, ?, ?)
-      `;
-      db.query(sqlInsertCliente, [nombre, direccion, telefono, dni], (err, resultCliente) => {
-        if (err) {
-          console.error("Error SQL crear cliente:", err);
-          return res.status(500).json({ error: "Error al crear cliente", details: err });
-        }
-        idCliente = resultCliente.insertId;
-        insertarPedido();
-      });
-    }
-
-    // 2. Insertar pedido asociado al cliente
-    function insertarPedido() {
-      const sqlPedido = `
-        INSERT INTO pedido (id_cliente, producto, cantidad, precio, fecha_estimada, estado, prioridad)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `;
-      db.query(sqlPedido, [idCliente, producto, cantidad, precio, fecha_estimada, estado, prioridad], (err, resultPedido) => {
-        if (err) {
-          console.error("Error SQL crear pedido:", err);
-          return res.status(500).json({ error: "Error al crear pedido", details: err });
-        }
-
-        res.json({
-          message: "Pedido creado correctamente",
-          id_pedido: resultPedido.insertId,
-          id_cliente: idCliente,
-           pedido: {
-                     nombre,
-                    direccion,
-                    telefono,
-                    dni,
-                    producto,
-                    cantidad,
-                    precio,
-                    fecha_estimada,
-                    estado,
-                    prioridad
-                   }
-            });
-         });
-       }
-   });
-});
-
-
-
-
-// DELETE para eliminar pedido
-router.delete('/:id', (req, res) => {
-  const sql = 'DELETE FROM pedido WHERE id = ?';
-  db.query(sql, [req.params.id], (err) => {
-    if (err) return res.status(500).json({ error: 'Error al eliminar pedido' });
-    res.json({ message: 'Pedido eliminado' });
+    res.json(Array.from(pedidosMap.values()));
   });
 });
 
+// Buscar pedidos por estado
+router.get('/estado/:estado', (req, res) => {
+  const sql = `
+    SELECT 
+      p.id_pedido,
+      p.fecha_estimada,
+      p.estado,
+      p.prioridad,
+      p.fecha_creacion,
+      c.nombre as cliente_nombre,
+      c.direccion as cliente_direccion,
+      c.telefono as cliente_telefono,
+      c.dni as cliente_dni,
+      dp.id_detalle,
+      dp.cantidad,
+      dp.precio_unitario,
+      dp.subtotal,
+      pr.nombre as producto_nombre
+    FROM pedido p
+    INNER JOIN cliente c ON p.id_cliente = c.id_cliente
+    LEFT JOIN detalle_pedido dp ON p.id_pedido = dp.id_pedido
+    LEFT JOIN productos pr ON dp.id_producto = pr.id_producto
+    WHERE p.estado = ?
+    ORDER BY p.fecha_creacion DESC
+  `;
+
+  db.query(sql, [req.params.estado], (err, results) => {
+    if (err) {
+      console.error('Error al obtener pedidos por estado:', err);
+      return res.status(500).json({ error: 'Error al obtener pedidos por estado' });
+    }
+
+    const pedidosMap = new Map();
+    results.forEach(row => {
+      if (!pedidosMap.has(row.id_pedido)) {
+        pedidosMap.set(row.id_pedido, {
+          id_pedido: row.id_pedido,
+          fecha_estimada: row.fecha_estimada,
+          estado: row.estado,
+          prioridad: row.prioridad,
+          fecha_creacion: row.fecha_creacion,
+          cliente: {
+            nombre: row.cliente_nombre,
+            direccion: row.cliente_direccion,
+            telefono: row.cliente_telefono,
+            dni: row.cliente_dni
+          },
+          detalles: []
+        });
+      }
+      
+      if (row.id_detalle) {
+        pedidosMap.get(row.id_pedido).detalles.push({
+          id_detalle: row.id_detalle,
+          producto_nombre: row.producto_nombre,
+          cantidad: row.cantidad,
+          precio_unitario: row.precio_unitario,
+          subtotal: row.subtotal
+        });
+      }
+    });
+
+    res.json(Array.from(pedidosMap.values()));
+  });
+});
 
 export default router;
