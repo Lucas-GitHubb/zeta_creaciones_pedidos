@@ -11,7 +11,8 @@ const FormComponents = ({ pedidos, setPedidos }) => {
   const onFinish = async (values) => {
     try {
       const nuevoPedido = {
-        cliente: values.cliente,
+        nombre: values.cliente,
+        dni: values.dni,
         direccion: values.direccion,
         telefono: values.telefono,
         producto: values.producto,
@@ -21,6 +22,8 @@ const FormComponents = ({ pedidos, setPedidos }) => {
         estado: "pendiente",
         prioridad: values.prioridad
       };
+
+      console.log("json: ",nuevoPedido);
 
       // Se envía al backend
       const res = await AppRequest.createPedido(nuevoPedido);
@@ -48,6 +51,9 @@ const FormComponents = ({ pedidos, setPedidos }) => {
         <Divider orientation="left">Datos del Cliente</Divider>
         <Form.Item name="cliente" label="Nombre del Cliente" rules={[{ required: true }]}>
           <Input placeholder="Nombre del cliente" />
+         </Form.Item>
+        <Form.Item name= "dni" label = "DNI del cliente" rules={[{ required: true }]}>
+          <Input placeholder="Dni del cliente"></Input>
         </Form.Item>
         <Form.Item name="direccion" label="Dirección" rules={[{ required: true }]}>
           <Input placeholder="Dirección del cliente" />

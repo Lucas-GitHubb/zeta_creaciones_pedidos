@@ -109,9 +109,10 @@ const MostrarForm = () => {
   const columns = [
     { title: 'ID', dataIndex: 'id', key: 'id' },
     { title: 'Cliente', dataIndex: 'cliente', key: 'cliente' },
+    { title: 'DNI', dataIndex: 'dni', key: 'dni' },
     { title: 'Pedidos', dataIndex: 'producto', key: 'producto'},
     { title: 'Cantidad', dataIndex: 'cantidad', key: 'cantidad' },
-    { title: 'Precio', dataIndex: 'precio', key: 'precio', render: (val) => `$${val}` },
+    { title: 'Precio', dataIndex: 'precio', key: 'precio', render: (val) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(val)},
     { title: 'Fecha Estimada', dataIndex: 'fecha_estimada', key: 'fecha', render: (fecha) => moment(fecha, 'YYYY-MM-DD').format('DD-MM-YYYY'),width: 400 },
     { title: 'Dirección', dataIndex: 'direccion',key: 'direccion'},
     { title: 'Telefono', dataIndex: 'telefono', key: 'telefono'},

@@ -17,7 +17,7 @@ db.connect((err) => {
     console.error(" Error conectando a MySQL:", err);
     return;
   }
-  console.log("✅ Conectado a la base de datos MySQL");
+  console.log("Se ha creado la conexión exitósamente.");
 });
 
 export default db;

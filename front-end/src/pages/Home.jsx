@@ -1,6 +1,6 @@
 // src/pages/Home.jsx
 import React from "react";
-import bienvenidaGif from "../assets/zetalogo4.gif"; 
+import bienvenidaGif from "../assets/zetalogo5.gif"; 
 
 const Home = () => {
   return (
@@ -9,7 +9,7 @@ const Home = () => {
       <img 
         src={bienvenidaGif} 
         alt="Bienvenida" 
-        style={{ marginTop: "10px", width: "240px", borderRadius: "10px" }}
+        style={{ marginTop: "10px", width: "290px", borderRadius: "10px" }}
       />
     </div>
   );

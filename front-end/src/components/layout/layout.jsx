@@ -8,6 +8,7 @@ import {
   DashboardOutlined
 } from '@ant-design/icons';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { Color } from 'antd/es/color-picker';
 
 
 const { Header, Content, Footer, Sider } = Layout;
@@ -82,7 +83,7 @@ const AppLayout = ({ children }) => {
             {children}
           </div>
         </Content>
-        <Footer style={{ textAlign: 'center' }}>© Gestión de Pedidos - Todos los derechos reservados {new Date().getFullYear()}</Footer>
+        <Footer style={{ textAlign: 'center', background: '#ffffffff'}}>© Gestión de Pedidos - Todos los derechos reservados {new Date().getFullYear()}</Footer>
       </Layout>
     </Layout>
   );
